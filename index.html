@@ -99,11 +99,12 @@
 <p>
     The <a href="https://sinatrarb.com/">Sinatra web framework for Ruby</a> uses 4567 as the default port for
     non-production instances. Were they to go back in time and use this CRC-16/ARC* with the above <i>1024 trick</i>
-    instead of 4567 the calculation would yield 39192 (not quite so alluring).
+    instead of 4567 the calculation would yield 39192 (not quite so alluring). That is a port for a developer's own
+    machine: a public deployment would be on 80 or 443, which a URL never spells out.
 </p>
 <ol>
-    <li>http://hostname:<span style="background-color: pink">sinatra</span>/hello</li> - with a new W3C standard
-    <li>http://hostname:<span style="background-color: pink">39192</span>/hello</li> - as is today or would be if the team hadn't picked 4567 already
+    <li>http://localhost:<span style="background-color: pink">sinatra</span>/hello</li> - with a new W3C standard
+    <li>http://localhost:<span style="background-color: pink">39192</span>/hello</li> - as is today or would be if the team hadn't picked 4567 already
 </ol>
 <h2>History</h2>
 <p>Half baked idea that started this: <a href="https://twitter.com/paul_hammant/status/1034101037114769408">
