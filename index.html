@@ -86,15 +86,17 @@
     <li>http://hostname:<b>a-term</b>/path/to/resource</li>
 </ol>
 <p>
-    For technology 'Servirtium' the CRC-16/ARC* is 61417. These would be the equivalents under such a standard:
+    For technology 'Servirtium' the CRC-16/ARC* is 61417. Servirtium is a test engineering technology: it records
+    and replays a service's HTTP conversations while tests run, on a developer's machine or a CI agent, and never
+    in production. So its URLs are local ones. These would be the equivalents under such a standard:
+</p>
 <ol>
-    <li>http://hostname:<span style="background-color: yellow">servirtium</span>/a/b/c.json</li> - with a new W3C standard
-    <li>http://hostname:<span style="background-color: yellow">61417</span>/a/b/c.json</li> - as is today
+    <li>http://localhost:<span style="background-color: yellow">servirtium</span>/a/b/c.json</li> - with a new W3C standard
+    <li>http://localhost:<span style="background-color: yellow">61417</span>/a/b/c.json</li> - as is today
 </ol>
 <p>
-    As it happens testing technology <a href="https://servirtium.dev">Servirtium</a>> did use this process to pick a
-    default
-    port number.
+    As it happens <a href="https://servirtium.dev">Servirtium</a> did use this process to pick its default port
+    number.
 </p>
 <p>
     The <a href="https://sinatrarb.com/">Sinatra web framework for Ruby</a> uses 4567 as the default port for
