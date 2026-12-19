@@ -18,8 +18,10 @@
     const resultDiv = document.getElementById('result');
 
     function calculate() {
-        // Get value from hash or use default
+        // Get value from hash or use default. The browser percent-encodes
+        // anything beyond ASCII in the URL, so decode it back to the name.
         let txtValue = window.location.hash.substring(1) || 'type_a_word_in_the_url';
+        try { txtValue = decodeURIComponent(txtValue); } catch (e) { /* keep it as it is */ }
 
         // Update input field if it doesn't match (avoid cursor jump)
         if (inputField.value !== txtValue) {
@@ -27,16 +29,13 @@
         }
 
         // Calculate CRC
-        let number = crc16ArcStr(txtValue.toLowerCase());
-        let recalcd = false;
-        if (number < 1024) {
-            number = number + 1024;
-            recalcd = true;
-        }
+        let number = portFor(txtValue);
+        let recalcd = crc16ArcBytes(portNameBytes(txtValue)) < 1024;
 
         // Update display
+        let shown = txtValue.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         let html = '<p>CRC-16/ARC<sup>*</sup> checksum of <span style="background-color: lightgreen">' +
-                   txtValue + '</span> is <span style="background-color: lightgreen">' +
+                   shown + '</span> is <span style="background-color: lightgreen">' +
                    number + '</span></p>';
         if (recalcd) {
             html += '<br>Because we dislike port numbers below 1024 and that was the initial crc16Arc, we simply added 1024 to the calculated number.';
@@ -61,7 +60,10 @@
 <a href="javascript_calculation.js">./javascript_calculation.js</a>. See also GitHub Project source for the same:
 <a href="javascript_calculation.js">https://github.com/paul-hammant/port-calculator/blob/master/javascript_calculation.js</a>
 <h2>Other Languages</h2>
-<p>TODO</p>
+<ul>
+    <li>Rexx, in <a href="https://github.com/aether-lang-dev/RexxAE">RexxAE</a>: the builtin
+        <code>PORT_FOR('servirtium')</code>, written in Aether.</li>
+</ul>
 <h1>Rationale/Problem</h1>
 <ul>
     <li>You have a new open source tech that's going to listen on a port, but which port to pick for that?</li>
@@ -71,7 +73,8 @@
 </ul>
 <h1>Solution</h1>
 <p>In the case of a <b>default port for a technology</b>, we could behave a CRC-16/ARC* conversion of the <b>lowercase
-    technology name</b> or meaningful acronym or short version/</p>
+    technology name</b> or meaningful acronym or short version. "Lowercase" means A to Z only; see
+    <a href="#names_beyond_ascii">names beyond ASCII</a> below.</p>
 <p>In the case of a port for a <b>specific deployment of a service</b>, we could behave a CRC-16/ARC* conversion of the
     <b>domain name</b> assuming that we can make unique domain names per service</p>
 <p>* For either case, we do not desire a port number below 1024 and where we encounter that, just add 1024 to the
@@ -107,9 +110,29 @@
     I tweeted about not remembering a server technology's default port</a></p>
 <h2>Pseudocode</h2>
 <pre>
-port_num = crc16Arc(term.to_lower_case())
-if (number < 1024):
+bytes = utf8(ascii_lower(nfc(term)))    # ascii_lower: A-Z to a-z, nothing else
+port_num = crc16Arc(bytes)
+if (port_num < 1024):
     port_num = port_num + 1024
 </pre>
+<h2 id="names_beyond_ascii">Names beyond ASCII</h2>
+<p>A name is hashed as the UTF-8 bytes of its Unicode NFC form, with A to Z lowered and every other character
+    left exactly as typed. That is the same few lines in any language: no case tables, and no letter whose lower
+    case depends on the language (Turkish <code>İ</code>, German <code>ẞ</code>). NFC first, so that
+    <code>é</code> typed as one character and as <code>e</code> plus a combining accent give the same port.</p>
+<p>Before December 2026 this page lowered the whole name with JavaScript's <code>toLowerCase</code> and hashed
+    the low byte of each UTF-16 code unit, so a name beyond ASCII got a different port then (<code>café</code>
+    was 46245) and some names collided (<code>ĩ</code> and <code>)</code>). Names in ASCII are unchanged.</p>
+<h2>Test values</h2>
+<table>
+    <tr><th>name</th><th>port</th></tr>
+    <tr><td>servirtium, Servirtium</td><td>61417</td></tr>
+    <tr><td>sinatra</td><td>39192</td></tr>
+    <tr><td>aci (CRC 185, so plus 1024)</td><td>1209</td></tr>
+    <tr><td>café, in NFC or NFD</td><td>26027</td></tr>
+    <tr><td>CAFÉ (the É is left as typed)</td><td>48554</td></tr>
+    <tr><td>straße</td><td>25398</td></tr>
+    <tr><td>日本</td><td>40393</td></tr>
+</table>
 </body>
 </html>

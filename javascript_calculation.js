@@ -27,22 +27,31 @@ var crcArc16Table = [
     0x4400, 0x84C1, 0x8581, 0x4540, 0x8701, 0x47C0, 0x4680, 0x8641, 0x8201, 0x42C0,
     0x4380, 0x8341, 0x4100, 0x81C1, 0x8081, 0x4040];
 
-/**
- * @return {number}
- */
-function crc16ArcStr(str) {
-    var ix;
+// CRC-16/ARC of a sequence of bytes (a Uint8Array, or an array of 0..255).
+function crc16ArcBytes(bytes) {
     var crc = 0;
-    for (ix = 0; ix < str.length; ix++) {
-        crc = crcArc16Table[(crc ^ str.charCodeAt(ix)) & 0xFF] ^ ((crc >> 8) & 0xFF);
+    for (var ix = 0; ix < bytes.length; ix++) {
+        crc = crcArc16Table[(crc ^ bytes[ix]) & 0xFF] ^ ((crc >> 8) & 0xFF);
     }
     return crc;
 }
 
-let number = crc16ArcStr(window.location.href.split("#").pop().toLowerCase());
-var recalcd = false;
-if (number < 1024) {
-    // port numbers under 1024 need 'root' privileges, so we should avoid them
-    number = number + 1024;
-    recalcd = true;
+// The bytes a name is hashed as: Unicode NFC, then A-Z lowered to a-z and
+// every other character left exactly as typed, then UTF-8.
+function portNameBytes(name) {
+    var lowered = name.normalize('NFC').replace(/[A-Z]/g, function (c) {
+        return String.fromCharCode(c.charCodeAt(0) + 32);
+    });
+    return new TextEncoder().encode(lowered);
+}
+
+// The port for a name: the CRC-16/ARC of its bytes, plus 1024 when that is
+// under 1024 (ports under 1024 need root privileges).
+function portFor(name) {
+    var crc = crc16ArcBytes(portNameBytes(name));
+    return crc < 1024 ? crc + 1024 : crc;
+}
+
+if (typeof module !== 'undefined') {
+    module.exports = { crc16ArcBytes: crc16ArcBytes, portNameBytes: portNameBytes, portFor: portFor };
 }
