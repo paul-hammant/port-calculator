@@ -36,13 +36,22 @@ function crc16ArcBytes(bytes) {
     return crc;
 }
 
-// The bytes a name is hashed as: Unicode NFC, then A-Z lowered to a-z and
-// every other character left exactly as typed, then UTF-8.
+// Unicode's simple lowercase mapping, one code point at a time: what
+// utf8proc_tolower gives in C. JavaScript's toLowerCase() agrees with it
+// for every single character except U+0130 (İ), where it gives i plus a
+// combining dot above; the simple mapping is plain i. One character at a
+// time, so there is no context rule (a final Σ is σ, not ς) and no locale.
+function lowerEach(s) {
+    return Array.from(s, function (c) {
+        return c === '\u0130' ? 'i' : c.toLowerCase();
+    }).join('');
+}
+
+// The bytes a name is hashed as: NFC, lowered, NFC again (lowering can
+// leave a letter with no capital composed form uncomposed: T + diaeresis
+// becomes t + diaeresis, which composes to ẗ), then UTF-8.
 function portNameBytes(name) {
-    var lowered = name.normalize('NFC').replace(/[A-Z]/g, function (c) {
-        return String.fromCharCode(c.charCodeAt(0) + 32);
-    });
-    return new TextEncoder().encode(lowered);
+    return new TextEncoder().encode(lowerEach(name.normalize('NFC')).normalize('NFC'));
 }
 
 // The port for a name: the CRC-16/ARC of its bytes, plus 1024 when that is
@@ -53,5 +62,5 @@ function portFor(name) {
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { crc16ArcBytes: crc16ArcBytes, portNameBytes: portNameBytes, portFor: portFor };
+    module.exports = { crc16ArcBytes: crc16ArcBytes, lowerEach: lowerEach, portNameBytes: portNameBytes, portFor: portFor };
 }

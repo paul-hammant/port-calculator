@@ -73,7 +73,7 @@
 </ul>
 <h1>Solution</h1>
 <p>In the case of a <b>default port for a technology</b>, we could behave a CRC-16/ARC* conversion of the <b>lowercase
-    technology name</b> or meaningful acronym or short version. "Lowercase" means A to Z only; see
+    technology name</b> or meaningful acronym or short version. For names beyond ASCII, see
     <a href="#names_beyond_ascii">names beyond ASCII</a> below.</p>
 <p>In the case of a port for a <b>specific deployment of a service</b>, we could behave a CRC-16/ARC* conversion of the
     <b>domain name</b> assuming that we can make unique domain names per service</p>
@@ -113,16 +113,33 @@
     I tweeted about not remembering a server technology's default port</a></p>
 <h2>Pseudocode</h2>
 <pre>
-bytes = utf8(ascii_lower(nfc(term)))    # ascii_lower: A-Z to a-z, nothing else
+bytes = utf8(nfc(lower_each(nfc(term))))   # lower_each: Unicode's simple lowercase mapping, per code point
 port_num = crc16Arc(bytes)
 if (port_num < 1024):
     port_num = port_num + 1024
 </pre>
 <h2 id="names_beyond_ascii">Names beyond ASCII</h2>
-<p>A name is hashed as the UTF-8 bytes of its Unicode <a href="https://en.wikipedia.org/wiki/Unicode_equivalence#Normal_forms">NFC</a> form (Normalization Form C, composed), with A to Z lowered and every other character
-    left exactly as typed. That is the same few lines in any language: no case tables, and no letter whose lower
-    case depends on the language (Turkish <code>İ</code>, German <code>ẞ</code>). NFC first, so that
-    <code>é</code> typed as one character and as <code>e</code> plus a combining accent give the same port.</p>
+<p>A name is put in Unicode <a href="https://en.wikipedia.org/wiki/Unicode_equivalence#Normal_forms">NFC</a> (Normalization Form C, composed), so that <code>é</code>
+    typed as one character and as <code>e</code> plus a combining accent are the same name. Then each character
+    is lowered on its own by Unicode's simple lowercase mapping, the name is put in NFC again, and its UTF-8 bytes
+    are hashed. So <code>CAFÉ</code> and <code>café</code> share a port, as do <code>STRAẞE</code> and
+    <code>straße</code>.</p>
+<p>The second NFC is there because lowering can leave a letter uncomposed: there is no capital T with a
+    diaeresis, so <code>T</code> plus a combining diaeresis lowers to <code>t</code> plus one, which composes to
+    <code>ẗ</code>.</p>
+<p>Two implementations give the same answers, so either can be the reference:</p>
+<ul>
+    <li><b>JavaScript</b>: <code>toLowerCase()</code> on one character at a time, with <code>İ</code> (U+0130)
+        mapped to plain <code>i</code>, as this page does. On a single character it is the simple mapping for
+        every character but that one, where it gives <code>i</code> plus a combining dot above.</li>
+    <li><b><a href="https://github.com/JuliaStrings/utf8proc">utf8proc</a></b>, the C library many languages use for
+        Unicode: <code>utf8proc_tolower</code> per code point, and <code>utf8proc_NFC</code>. Its current release,
+        v2.12.0, supports Unicode 18, the same Unicode version as current JavaScript engines.</li>
+</ul>
+<p>One character at a time means no context and no locale: a final <code>Σ</code> becomes <code>σ</code>, not
+    <code>ς</code>, and the Turkish dotted <code>İ</code> becomes <code>i</code>, so <code>İstanbul</code> and
+    <code>Istanbul</code> share a port. Both implementations must know the Unicode version a name's letters were
+    added in; one older than the letters leaves them as typed.</p>
 <p>Before December 2026 this page lowered the whole name with JavaScript's <code>toLowerCase</code> and hashed
     the low byte of each UTF-16 code unit, so a name beyond ASCII got a different port then (<code>café</code>
     was 46245) and some names collided (<code>ĩ</code> and <code>)</code>). Names in ASCII are unchanged.</p>
@@ -132,9 +149,10 @@ if (port_num < 1024):
     <tr><td>servirtium, Servirtium</td><td>61417</td></tr>
     <tr><td>sinatra</td><td>39192</td></tr>
     <tr><td>aci (CRC 185, so plus 1024)</td><td>1209</td></tr>
-    <tr><td>café, in NFC or <a href="https://en.wikipedia.org/wiki/Unicode_equivalence#Normal_forms">NFD</a> (Normalization Form D, decomposed)</td><td>26027</td></tr>
-    <tr><td>CAFÉ, which goes to cafÉ first (the É is left as typed)</td><td>48554</td></tr>
-    <tr><td>straße</td><td>25398</td></tr>
+    <tr><td>café, CAFÉ, in NFC or <a href="https://en.wikipedia.org/wiki/Unicode_equivalence#Normal_forms">NFD</a> (Normalization Form D, decomposed)</td><td>26027</td></tr>
+    <tr><td>straße, STRAẞE</td><td>25398</td></tr>
+    <tr><td>İstanbul, Istanbul</td><td>29352</td></tr>
+    <tr><td>ΟΔΟΣ, οδοσ (a final Σ is σ here)</td><td>32376</td></tr>
     <tr><td>日本</td><td>40393</td></tr>
 </table>
 </body>
